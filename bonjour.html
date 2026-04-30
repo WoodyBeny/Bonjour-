@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Bonjour !</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{background:#fff;min-height:100vh;font-family:'DM Sans',sans-serif;}
+  .serif{font-family:'Playfair Display',Georgia,serif;}
+  button{cursor:pointer;border:none;background:none;font-family:'DM Sans',sans-serif;}
+  button:active{transform:scale(0.96);}
+  .screen{max-width:480px;margin:0 auto;padding:28px 18px 48px;animation:fadeIn 0.3s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes bounce{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+  .hidden{display:none!important;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════ HOME ═══════════════════════════════ -->
+<div id="screen-home" class="screen">
+  <div style="text-align:center;margin-bottom:26px">
+    <div class="serif" style="font-size:42px;font-weight:700;color:#1a1a1a;letter-spacing:-1.5px;line-height:1">Bonjour !</div>
+    <div style="margin-top:6px;font-size:12px;color:#BBB;letter-spacing:0.2px">Learn French · Вчи французьку</div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px">
+    <div style="background:#FFF8F6;border-radius:16px;padding:13px 16px;text-align:center">
+      <div class="serif" id="stat-done" style="font-size:24px;font-weight:700;color:#FF6B35">0<span style="font-size:13px;color:#DDD">/7</span></div>
+      <div style="font-size:11px;color:#BBB;margin-top:1px">leçons · уроків</div>
+    </div>
+    <div style="background:#FFFBF0;border-radius:16px;padding:13px 16px;text-align:center">
+      <div class="serif" id="stat-streak" style="font-size:24px;font-weight:700;color:#D97706">0 🔥</div>
+      <div style="font-size:11px;color:#BBB;margin-top:1px">jours de suite · днів</div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-bottom:18px" id="universe-tabs"></div>
+  <div id="lesson-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  <div style="text-align:center;margin-top:26px;font-size:10px;color:#DDD">~20 min · 7 situations · 🇫🇷 français</div>
+</div>
+
+<!-- ═══════════════════════════════ LESSON ═══════════════════════════════ -->
+<div id="screen-lesson" class="screen hidden">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:22px">
+    <button onclick="goHome()" style="font-size:22px;color:#AAA;padding:4px;border-radius:8px">←</button>
+    <span class="serif" id="lesson-title" style="font-size:18px;font-weight:700;color:#1a1a1a"></span>
+  </div>
+  <div style="height:5px;background:#F0F0F0;border-radius:99px;overflow:hidden;margin-bottom:22px">
+    <div id="progress-bar" style="height:100%;width:0%;border-radius:99px;transition:width 0.5s ease;background:#FF6B35"></div>
+  </div>
+  <div id="step-dots" style="display:flex;gap:6px;justify-content:center;margin-bottom:22px"></div>
+  <div id="step-content"></div>
+</div>
+
+<!-- ═══════════════════════════════ SUCCESS ═══════════════════════════════ -->
+<div id="screen-success" class="screen hidden" style="text-align:center">
+  <div style="font-size:70px;margin-bottom:14px;animation:bounce 0.7s ease">🎉</div>
+  <div class="serif" style="font-size:32px;font-weight:700;color:#1a1a1a;margin-bottom:6px">Félicitations !</div>
+  <div style="font-size:15px;color:#AAA;margin-bottom:5px">Вітаємо ! · Congratulations!</div>
+  <div id="success-lesson-name" style="font-size:13px;color:#CCC;margin-bottom:32px"></div>
+  <div id="success-phrase-box" style="border-radius:20px;padding:20px 22px;margin-bottom:28px"></div>
+  <button onclick="goHome()" style="background:#1a1a1a;color:#fff;border-radius:14px;padding:16px 40px;font-size:15px;font-weight:700;width:100%;letter-spacing:0.2px">
+    Retour aux leçons →
+  </button>
+</div>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const FR_SPECIAL = ["é","è","ê","ë","à","â","ù","û","ô","î","ï","ç","œ","æ","É","È","Ê","À","Â","Ù","Ô","Î","Ç","Œ"];
+const STEPS = ["listen","flashcards","write","quiz","phrase"];
+
+const UNIVERSE_META = {
+  social:{label:"Vie sociale",labelUA:"Соціальне",color:"#FF6B35"},
+  tango: {label:"Tango",      labelUA:"Tango",     color:"#E91E8C"},
+  work:  {label:"Travail",    labelUA:"Робота",    color:"#0369A1"},
+};
+
+const LESSONS = [
+  {id:1,emoji:"👋",universe:"social",titleFR:"Se présenter",titleUA:"Знайомство",titleEN:"Introducing yourself",color:"#FFF0EB",accent:"#FF6B35",
+   flashcards:[{fr:"Bonjour",ua:"Привіт",en:"Hello",emoji:"👋"},{fr:"Je m'appelle…",ua:"Мене звати…",en:"My name is…",emoji:"🏷️"},{fr:"Je viens d'Ukraine",ua:"Я з України",en:"I'm from Ukraine",emoji:"🇺🇦"},{fr:"Enchanté(e)",ua:"Приємно познайомитись",en:"Nice to meet you",emoji:"🤝"}],
+   listenPhrase:"Bonjour ! Je m'appelle Sabrina. Je viens d'Ukraine. Enchanté !",
+   writePrompt:{instruction:"Type the greeting in French",ua:"Напиши вітання французькою",answer:"Bonjour"},
+   dailyPhrase:{fr:"Bonjour, je m'appelle Sabrina !",ua:"Привіт, мене звати Сабріна!",en:"Hello, my name is Sabrina!"},
+   quiz:[{q:"Hello in French?",opts:["Bonjour","Merci","Pardon","Au revoir"],a:0},{q:"\"Nice to meet you\" in French?",opts:["Enchanté","Bonjour","S'il vous plaît","Je suis"],a:0},{q:"\"I'm from Ukraine\" in French?",opts:["Je viens d'Ukraine","Je m'appelle","Merci beaucoup","Bonsoir"],a:0}]},
+
+  {id:2,emoji:"☕",universe:"social",titleFR:"Au café",titleUA:"У кафе",titleEN:"At the café",color:"#EDFAF2",accent:"#2ECC71",
+   flashcards:[{fr:"Un café, s'il vous plaît",ua:"Каву, будь ласка",en:"A coffee, please",emoji:"☕"},{fr:"C'est combien ?",ua:"Скільки коштує?",en:"How much is it?",emoji:"💰"},{fr:"Merci beaucoup",ua:"Дуже дякую",en:"Thank you very much",emoji:"🙏"},{fr:"L'addition, s'il vous plaît",ua:"Рахунок, будь ласка",en:"The bill, please",emoji:"🧾"}],
+   listenPhrase:"Bonjour ! Un café, s'il vous plaît. C'est combien ? Merci beaucoup !",
+   writePrompt:{instruction:"How do you say \"Thank you\" in French?",ua:"Як сказати \"Дякую\" французькою?",answer:"Merci"},
+   dailyPhrase:{fr:"Un café, s'il vous plaît !",ua:"Каву, будь ласка!",en:"A coffee, please!"},
+   quiz:[{q:"\"A coffee please\" in French?",opts:["Un café, s'il vous plaît","Merci beaucoup","Au revoir","Bonjour"],a:0},{q:"\"How much is it?\" in French?",opts:["C'est combien ?","Où est ?","Je voudrais","S'il vous plaît"],a:0},{q:"\"Thank you very much\" in French?",opts:["Merci beaucoup","Un café","Enchanté","Au revoir"],a:0}]},
+
+  {id:3,emoji:"🛒",universe:"social",titleFR:"Faire les courses",titleUA:"Покупки",titleEN:"Shopping",color:"#F0EEFF",accent:"#7C3AED",
+   flashcards:[{fr:"Où est… ?",ua:"Де знаходиться…?",en:"Where is…?",emoji:"🗺️"},{fr:"Je voudrais…",ua:"Я б хотіла…",en:"I would like…",emoji:"🛍️"},{fr:"C'est trop cher",ua:"Це занадто дорого",en:"It's too expensive",emoji:"😬"},{fr:"Avez-vous… ?",ua:"У вас є…?",en:"Do you have…?",emoji:"🔍"}],
+   listenPhrase:"Bonjour ! Je voudrais du pain, s'il vous plaît. Avez-vous du lait ? C'est combien ?",
+   writePrompt:{instruction:"Write \"I would like\" in French",ua:"Напиши \"Я б хотіла\" французькою",answer:"Je voudrais"},
+   dailyPhrase:{fr:"Je voudrais du pain, s'il vous plaît.",ua:"Я б хотіла хліба, будь ласка.",en:"I would like some bread, please."},
+   quiz:[{q:"\"Where is…?\" in French?",opts:["Où est… ?","Je voudrais","Merci","Bonjour"],a:0},{q:"\"I would like\" in French?",opts:["Je voudrais","C'est combien","Au revoir","Enchanté"],a:0},{q:"\"It's too expensive\" in French?",opts:["C'est trop cher","C'est combien","Je voudrais","Où est"],a:0}]},
+
+  {id:4,emoji:"🚌",universe:"social",titleFR:"Transports",titleUA:"Транспорт",titleEN:"Transport",color:"#EBF4FF",accent:"#2563EB",
+   flashcards:[{fr:"Un ticket, s'il vous plaît",ua:"Квиток, будь ласка",en:"A ticket, please",emoji:"🎫"},{fr:"Où s'arrête le bus ?",ua:"Де зупиняється автобус?",en:"Where does the bus stop?",emoji:"🚏"},{fr:"À quelle heure… ?",ua:"О котрій годині…?",en:"At what time…?",emoji:"🕐"},{fr:"Je suis perdue",ua:"Я заблукала",en:"I'm lost",emoji:"😕"}],
+   listenPhrase:"Bonjour ! Un ticket, s'il vous plaît. À quelle heure part le bus ? Je suis perdue.",
+   writePrompt:{instruction:"How to say \"I'm lost\" in French?",ua:"Як сказати \"Я заблукала\" французькою?",answer:"Je suis perdue"},
+   dailyPhrase:{fr:"Un ticket, s'il vous plaît !",ua:"Квиток, будь ласка!",en:"A ticket, please!"},
+   quiz:[{q:"\"A ticket please\" in French?",opts:["Un ticket, s'il vous plaît","Au revoir","Merci","Bonjour"],a:0},{q:"\"I'm lost\" in French?",opts:["Je suis perdue","Je voudrais","Où est","C'est combien"],a:0},{q:"\"At what time?\" in French?",opts:["À quelle heure ?","Où est ?","C'est combien ?","Avez-vous ?"],a:0}]},
+
+  {id:5,emoji:"💬",universe:"social",titleFR:"Petite conversation",titleUA:"Розмова",titleEN:"Small talk",color:"#FFFBEB",accent:"#D97706",
+   flashcards:[{fr:"Ça va ?",ua:"Як справи?",en:"How are you?",emoji:"😊"},{fr:"Ça va bien, merci !",ua:"Добре, дякую!",en:"I'm fine, thank you!",emoji:"✨"},{fr:"Tu habites où ?",ua:"Де ти живеш?",en:"Where do you live?",emoji:"🏠"},{fr:"Tu fais quoi ?",ua:"Чим ти займаєшся?",en:"What do you do?",emoji:"💼"}],
+   listenPhrase:"Ça va ? Ça va bien, merci ! Tu habites où ? J'habite à Oslo. Et toi ?",
+   writePrompt:{instruction:"Write \"How are you?\" in French",ua:"Напиши \"Як справи?\" французькою",answer:"Ça va"},
+   dailyPhrase:{fr:"Ça va bien, merci !",ua:"Добре, дякую!",en:"I'm fine, thank you!"},
+   quiz:[{q:"\"How are you?\" in French?",opts:["Ça va ?","Merci","Bonjour","Au revoir"],a:0},{q:"\"Where do you live?\" in French?",opts:["Tu habites où ?","Tu fais quoi ?","Ça va ?","Je voudrais"],a:0},{q:"\"I'm fine, thank you!\"",opts:["Ça va bien, merci !","Enchanté !","Au revoir !","S'il vous plaît !"],a:0}]},
+
+  {id:6,emoji:"📱",universe:"tango",titleFR:"Sur Tango",titleUA:"На Tango",titleEN:"On Tango",color:"#FFF0F6",accent:"#E91E8C",
+   flashcards:[{fr:"Bienvenue dans mon live !",ua:"Ласкаво просимо до мого ефіру!",en:"Welcome to my live!",emoji:"🎥"},{fr:"Merci pour le cadeau !",ua:"Дякую за подарунок!",en:"Thank you for the gift!",emoji:"🎁"},{fr:"Tu es magnifique !",ua:"Ти чудовий(а)!",en:"You are wonderful!",emoji:"💖"},{fr:"À bientôt !",ua:"До зустрічі!",en:"See you soon!",emoji:"👋"},{fr:"Laisse un commentaire !",ua:"Залиш коментар!",en:"Leave a comment!",emoji:"💬"},{fr:"Partage mon live !",ua:"Поділись моїм ефіром!",en:"Share my live!",emoji:"🔁"}],
+   listenPhrase:"Bienvenue dans mon live ! Merci pour le cadeau ! Tu es magnifique ! À bientôt !",
+   writePrompt:{instruction:"Write \"Welcome\" in French",ua:"Напиши \"Ласкаво просимо\" французькою",answer:"Bienvenue"},
+   dailyPhrase:{fr:"Merci pour le cadeau, tu es magnifique !",ua:"Дякую за подарунок, ти чудовий!",en:"Thank you for the gift, you are wonderful!"},
+   quiz:[{q:"\"Welcome to my live!\" in French?",opts:["Bienvenue dans mon live !","Merci beaucoup","Au revoir","Ça va ?"],a:0},{q:"\"Thank you for the gift!\" in French?",opts:["Merci pour le cadeau !","Enchanté !","Tu es magnifique","À bientôt"],a:0},{q:"\"See you soon!\" in French?",opts:["À bientôt !","Bonjour !","Merci !","S'il vous plaît !"],a:0}]},
+
+  {id:7,emoji:"💼",universe:"work",titleFR:"Au travail",titleUA:"На роботі",titleEN:"At work",color:"#F0F7FF",accent:"#0369A1",
+   flashcards:[{fr:"Bonjour, je me présente",ua:"Доброго дня, дозвольте представитись",en:"Hello, let me introduce myself",emoji:"👔"},{fr:"Je cherche un emploi",ua:"Я шукаю роботу",en:"I'm looking for a job",emoji:"🔍"},{fr:"J'ai de l'expérience en…",ua:"Я маю досвід у…",en:"I have experience in…",emoji:"📋"},{fr:"Quand puis-je commencer ?",ua:"Коли я можу почати?",en:"When can I start?",emoji:"📅"},{fr:"Je parle ukrainien et anglais",ua:"Я розмовляю українською та англійською",en:"I speak Ukrainian and English",emoji:"🗣️"}],
+   listenPhrase:"Bonjour, je me présente. Je cherche un emploi. J'ai de l'expérience. Je parle ukrainien et anglais.",
+   writePrompt:{instruction:"Write \"I'm looking for a job\" in French",ua:"Напиши \"Я шукаю роботу\" французькою",answer:"Je cherche un emploi"},
+   dailyPhrase:{fr:"Bonjour, je cherche un emploi.",ua:"Доброго дня, я шукаю роботу.",en:"Hello, I'm looking for a job."},
+   quiz:[{q:"\"I'm looking for a job\" in French?",opts:["Je cherche un emploi","Je m'appelle","C'est combien","À bientôt"],a:0},{q:"\"I have experience in…\" in French?",opts:["J'ai de l'expérience en…","Je cherche","Bonjour","Merci"],a:0},{q:"\"When can I start?\" in French?",opts:["Quand puis-je commencer ?","Où est ?","Ça va ?","À bientôt ?"],a:0}]},
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let progress = {};
+let activeLesson = null;
+let currentStep = 0;
+let activeUniverse = "social";
+let fcIndex = 0;
+let fcFlipped = false;
+let quizIndex = 0;
+let quizSelected = null;
+let quizScore = 0;
+let writeAttempts = 0;
+let writeInput = "";
+
+function loadProgress(){try{return JSON.parse(localStorage.getItem("bonjour_v2")||"{}");}catch{return{};}}
+function saveProgress(){try{localStorage.setItem("bonjour_v2",JSON.stringify(progress));}catch{}}
+function todayKey(){return new Date().toISOString().slice(0,10);}
+function yesterdayKey(){return new Date(Date.now()-86400000).toISOString().slice(0,10);}
+
+// ── SPEECH ─────────────────────────────────────────────────────────────────────
+function speak(text, rate=0.82){
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = "fr-FR";
+  utt.rate = rate;
+  utt.pitch = 1.05;
+  function doSpeak(){
+    const voices = window.speechSynthesis.getVoices();
+    const frVoice = voices.find(v=>v.lang==="fr-FR")||voices.find(v=>v.lang.startsWith("fr"))||voices[0];
+    if(frVoice) utt.voice = frVoice;
+    window.speechSynthesis.speak(utt);
+  }
+  if(window.speechSynthesis.getVoices().length>0) doSpeak();
+  else{ window.speechSynthesis.onvoiceschanged=doSpeak; }
+}
+
+// ── NAVIGATION ─────────────────────────────────────────────────────────────────
+function showScreen(id){
+  ["home","lesson","success"].forEach(s=>document.getElementById("screen-"+s).classList.toggle("hidden",s!==id));
+}
+
+function goHome(){
+  showScreen("home");
+  renderHome();
+}
+
+function startLesson(lesson){
+  activeLesson = lesson;
+  currentStep = 0;
+  fcIndex = 0; fcFlipped = false;
+  quizIndex = 0; quizSelected = null; quizScore = 0;
+  writeAttempts = 0; writeInput = "";
+  document.getElementById("lesson-title").textContent = lesson.emoji+" "+lesson.titleFR;
+  document.getElementById("progress-bar").style.background = lesson.accent;
+  renderStep();
+  showScreen("lesson");
+}
+
+function completeLesson(){
+  const id = activeLesson.id;
+  const today = todayKey();
+  const last = progress.lastDay;
+  const newStreak = last===today?(progress.streak||1):last===yesterdayKey()?(progress.streak||0)+1:1;
+  progress = {...progress, done:{...(progress.done||{}),[id]:true}, streak:newStreak, lastDay:today};
+  saveProgress();
+  // success screen
+  document.getElementById("success-lesson-name").textContent = activeLesson.titleFR+" "+activeLesson.emoji+" — complété !";
+  const box = document.getElementById("success-phrase-box");
+  box.style.background = activeLesson.color;
+  box.style.border = "2px solid "+activeLesson.accent+"20";
+  box.innerHTML = `<div class="serif" style="font-size:18px;font-weight:700;color:#1a1a1a;margin-bottom:5px">"${activeLesson.dailyPhrase.fr}"</div><div style="font-size:11px;color:#AAA">Ta phrase du jour · Твоя фраза дня</div>`;
+  speak("Félicitations ! Très bien !");
+  showScreen("success");
+}
+
+// ── HOME RENDER ───────────────────────────────────────────────────────────────
+function renderHome(){
+  progress = loadProgress();
+  const totalDone = LESSONS.filter(l=>progress.done?.[l.id]).length;
+  document.getElementById("stat-done").innerHTML = `${totalDone}<span style="font-size:13px;color:#DDD">/7</span>`;
+  document.getElementById("stat-streak").textContent = (progress.streak||0)+" 🔥";
+
+  // tabs
+  const tabs = document.getElementById("universe-tabs");
+  tabs.innerHTML="";
+  Object.entries(UNIVERSE_META).forEach(([key,meta])=>{
+    const btn = document.createElement("button");
+    const active = key===activeUniverse;
+    btn.style.cssText=`flex:1;padding:9px 6px;border-radius:12px;border:2px solid ${active?meta.color:"#F0F0F0"};background:${active?meta.color+"14":"#FAFAFA"};font-size:11px;font-weight:600;color:${active?meta.color:"#BBB"};transition:all 0.2s;`;
+    btn.innerHTML=`${meta.label}<div style="font-size:10px;color:${active?meta.color+"99":"#DDD"};margin-top:1px">${meta.labelUA}</div>`;
+    btn.onclick=()=>{activeUniverse=key;renderHome();};
+    tabs.appendChild(btn);
+  });
+
+  // lessons
+  const list = document.getElementById("lesson-list");
+  list.innerHTML="";
+  LESSONS.filter(l=>l.universe===activeUniverse).forEach(lesson=>{
+    const done = !!progress.done?.[lesson.id];
+    const btn = document.createElement("button");
+    btn.style.cssText=`background:${done?lesson.color:"#FAFAFA"};border:2px solid ${done?lesson.accent+"22":"#F0F0F0"};border-radius:18px;padding:15px 17px;text-align:left;display:flex;align-items:center;gap:14px;width:100%;transition:transform 0.15s,box-shadow 0.15s;box-shadow:${done?"0 4px 18px "+lesson.accent+"15":"none"}`;
+    btn.innerHTML=`<span style="font-size:28px;line-height:1">${lesson.emoji}</span><div style="flex:1"><div style="font-weight:700;font-size:15px;color:#1a1a1a">${lesson.titleFR}</div><div style="font-size:11px;color:#BBB;margin-top:2px">${lesson.titleUA} · ${lesson.titleEN}</div></div><span style="font-size:15px;color:${done?lesson.accent:"#DDD"}">${done?"✓":"→"}</span>`;
+    btn.onmouseenter=()=>{btn.style.transform="translateY(-2px)";btn.style.boxShadow=`0 8px 24px ${lesson.accent}20`;};
+    btn.onmouseleave=()=>{btn.style.transform="translateY(0)";btn.style.boxShadow=done?`0 4px 18px ${lesson.accent}15`:"none";};
+    btn.onclick=()=>startLesson(lesson);
+    list.appendChild(btn);
+  });
+}
+
+// ── STEP RENDER ───────────────────────────────────────────────────────────────
+function renderStep(){
+  const pct = (currentStep/STEPS.length)*100;
+  document.getElementById("progress-bar").style.width=pct+"%";
+
+  // dots
+  const dots = document.getElementById("step-dots");
+  dots.innerHTML="";
+  STEPS.forEach((_,i)=>{
+    const d=document.createElement("div");
+    d.style.cssText=`width:${i===currentStep?22:8}px;height:8px;border-radius:99px;background:${i===currentStep?activeLesson.accent:i<currentStep?"#D0D0D0":"#EFEFEF"};transition:all 0.3s ease`;
+    dots.appendChild(d);
+  });
+
+  const step = STEPS[currentStep];
+  const el = document.getElementById("step-content");
+  if(step==="listen") renderListen(el);
+  else if(step==="flashcards") renderFlashcard(el);
+  else if(step==="write") renderWrite(el);
+  else if(step==="quiz") renderQuiz(el);
+  else if(step==="phrase") renderPhrase(el);
+}
+
+function nextStep(){
+  currentStep++;
+  if(currentStep>=STEPS.length) completeLesson();
+  else renderStep();
+}
+
+// ── LISTEN ────────────────────────────────────────────────────────────────────
+function renderListen(el){
+  let played=false;
+  el.innerHTML=`
+    <div style="text-align:center">
+      <div style="font-size:11px;color:#AAA;margin-bottom:4px">👂 Écoute · Слухай · Listen</div>
+      <div class="serif" style="font-size:20px;font-weight:700;color:#1a1a1a;margin-bottom:24px">${activeLesson.titleFR} ${activeLesson.emoji}</div>
+      <button id="play-btn" onclick="handlePlay()" style="width:92px;height:92px;border-radius:50%;background:${activeLesson.color};border:3px solid ${activeLesson.accent}30;font-size:38px;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;transition:transform 0.2s;box-shadow:0 8px 28px ${activeLesson.accent}25">🔊</button>
+      <div style="background:#FAFAFA;border-radius:16px;padding:16px 20px;margin-bottom:24px;text-align:left">
+        <div style="font-size:14px;color:#444;line-height:1.8;font-style:italic">"${activeLesson.listenPhrase}"</div>
+      </div>
+      <div id="listen-hint" style="font-size:11px;color:#CCC;margin-bottom:16px">Appuie sur 🔊 · Натисни щоб почути</div>
+      <button id="listen-next" onclick="nextStep()" disabled style="background:#E8E8E8;color:#BBB;border-radius:14px;padding:15px 40px;font-size:15px;font-weight:600;width:100%;transition:all 0.3s">Continuer →</button>
+    </div>`;
+  window.handlePlay=function(){
+    speak(activeLesson.listenPhrase);
+    document.getElementById("listen-hint").style.display="none";
+    const btn=document.getElementById("listen-next");
+    btn.disabled=false; btn.style.background="#1a1a1a"; btn.style.color="#fff";
+  };
+}
+
+// ── FLASHCARDS ────────────────────────────────────────────────────────────────
+function renderFlashcard(el){
+  fcFlipped=false;
+  const card=activeLesson.flashcards[fcIndex];
+  el.innerHTML=`
+    <div style="text-align:center">
+      <div style="font-size:11px;color:#AAA;margin-bottom:4px">🃏 Flashcards · Картки</div>
+      <div style="font-size:11px;color:#CCC;margin-bottom:18px">${fcIndex+1} / ${activeLesson.flashcards.length}</div>
+      <div id="fc-card" onclick="flipCard()" style="background:#FAFAFA;border:2px solid #F0F0F0;border-radius:24px;padding:42px 26px;margin-bottom:18px;cursor:pointer;transition:all 0.35s;min-height:185px;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div style="font-size:46px;margin-bottom:12px">${card.emoji}</div>
+        <div id="fc-front">
+          <div style="font-size:13px;color:#AAA;font-family:'DM Sans',sans-serif">${card.ua}</div>
+          <div style="font-size:12px;color:#CCC;margin-top:3px">${card.en}</div>
+          <div style="margin-top:16px;font-size:11px;color:#DDD">Tap · Натисни</div>
+        </div>
+        <div id="fc-back" style="display:none">
+          <div class="serif" style="font-size:24px;font-weight:700;color:#1a1a1a;margin-bottom:8px">${card.fr}</div>
+          <div style="font-size:12px;color:#999">${card.ua}</div>
+          <div style="font-size:11px;color:#BBB;margin-top:2px">${card.en}</div>
+          <div style="margin-top:12px;font-size:18px">🔊</div>
+        </div>
+      </div>
+      <button id="fc-next" onclick="fcNext()" style="display:none;background:#1a1a1a;color:#fff;border-radius:14px;padding:15px 40px;font-size:15px;font-weight:600;width:100%">
+        ${fcIndex<activeLesson.flashcards.length-1?"Suivant →":"Continuer →"}
+      </button>
+    </div>`;
+  window.flipCard=function(){
+    if(fcFlipped)return;
+    fcFlipped=true;
+    speak(card.fr);
+    const c=document.getElementById("fc-card");
+    c.style.background=activeLesson.color;
+    c.style.border=`2px solid ${activeLesson.accent}30`;
+    c.style.boxShadow=`0 12px 36px ${activeLesson.accent}18`;
+    document.getElementById("fc-front").style.display="none";
+    document.getElementById("fc-back").style.display="block";
+    document.getElementById("fc-next").style.display="block";
+  };
+  window.fcNext=function(){
+    if(fcIndex<activeLesson.flashcards.length-1){fcIndex++;renderFlashcard(el);}
+    else{fcIndex=0;nextStep();}
+  };
+}
+
+// ── WRITE ─────────────────────────────────────────────────────────────────────
+function renderWrite(el){
+  writeAttempts=0; writeInput="";
+  const wp=activeLesson.writePrompt;
+  el.innerHTML=`
+    <div>
+      <div style="font-size:11px;color:#AAA;margin-bottom:4px;text-align:center">✍️ Écris · Пиши · Write</div>
+      <div style="background:#FAFAFA;border-radius:14px;padding:16px 18px;margin-bottom:18px;text-align:center">
+        <div style="font-size:15px;font-weight:600;color:#1a1a1a;margin-bottom:3px">${wp.instruction}</div>
+        <div style="font-size:12px;color:#AAA">${wp.ua}</div>
+      </div>
+      <div id="write-display" style="background:#fff;border:2px solid #E8E8E8;border-radius:13px;padding:14px 16px;margin-bottom:12px;min-height:52px;font-size:19px;font-family:'Playfair Display',serif;color:#1a1a1a;transition:all 0.2s;display:flex;align-items:center;gap:6px">
+        <span id="write-text" style="flex:1;color:#CCC;font-size:14px;font-family:'DM Sans',sans-serif">Écris ici…</span>
+        <span id="write-icon"></span>
+      </div>
+      <div style="font-size:10px;color:#CCC;margin-bottom:8px;text-align:center">Use your keyboard · Або спеціальні символи нижче</div>
+      <input id="write-hidden" type="text" style="position:fixed;opacity:0;pointer-events:none;width:1px;height:1px" autocomplete="off" autofocus/>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;justify-content:center" id="special-keys"></div>
+      <div id="write-hint" style="text-align:center;font-size:12px;font-weight:600;margin-bottom:10px;display:none;color:${activeLesson.accent}">Indice · Підказка: ${wp.answer}</div>
+      <div style="display:flex;gap:9px">
+        <button onclick="nextStep()" style="flex:1;background:#F5F5F5;color:#BBB;border-radius:12px;padding:13px;font-size:13px">Passer</button>
+        <button onclick="checkWrite()" style="flex:2;background:#1a1a1a;color:#fff;border-radius:12px;padding:13px;font-size:15px;font-weight:600">Vérifier ✓</button>
+      </div>
+    </div>`;
+
+  // special keys
+  const sk=document.getElementById("special-keys");
+  FR_SPECIAL.forEach(ch=>{
+    const b=document.createElement("button");
+    b.textContent=ch;
+    b.style.cssText=`background:${activeLesson.color};border:1.5px solid ${activeLesson.accent}20;border-radius:9px;padding:7px 10px;font-size:15px;min-width:36px;text-align:center;transition:transform 0.1s`;
+    b.onmouseenter=()=>b.style.transform="scale(1.15)";
+    b.onmouseleave=()=>b.style.transform="scale(1)";
+    b.onclick=()=>{
+      writeInput+=ch;
+      updateWriteDisplay();
+      document.getElementById("write-hidden").focus();
+    };
+    sk.appendChild(b);
+  });
+  const del=document.createElement("button");
+  del.textContent="⌫";
+  del.style.cssText="background:#F5F5F5;border:1.5px solid #E8E8E8;border-radius:9px;padding:7px 10px;font-size:13px;min-width:40px";
+  del.onclick=()=>{writeInput=writeInput.slice(0,-1);updateWriteDisplay();document.getElementById("write-hidden").focus();};
+  sk.appendChild(del);
+
+  // hidden input sync
+  const hi=document.getElementById("write-hidden");
+  hi.value=writeInput;
+  hi.oninput=e=>{writeInput=e.target.value;updateWriteDisplay();};
+  hi.onkeydown=e=>{if(e.key==="Enter")checkWrite();};
+  setTimeout(()=>hi.focus(),100);
+
+  window.checkWrite=function(){
+    if(!writeInput.trim())return;
+    const normalize=s=>s.toLowerCase().trim().replace(/[!?.,]/g,"");
+    const ok=normalize(writeInput)===normalize(wp.answer);
+    const disp=document.getElementById("write-display");
+    const icon=document.getElementById("write-icon");
+    if(ok){
+      disp.style.background="#EDFAF2"; disp.style.borderColor=activeLesson.accent;
+      icon.textContent="✅"; speak(wp.answer);
+      setTimeout(nextStep,1400);
+    } else {
+      disp.style.background="#FFF0F0"; disp.style.borderColor="#EF4444";
+      icon.textContent="❌"; writeAttempts++;
+      if(writeAttempts>=2) document.getElementById("write-hint").style.display="block";
+    }
+  };
+}
+
+function updateWriteDisplay(){
+  const t=document.getElementById("write-text");
+  const hi=document.getElementById("write-hidden");
+  hi.value=writeInput;
+  if(writeInput){
+    t.style.fontFamily="'Playfair Display',serif"; t.style.fontSize="19px"; t.style.color="#1a1a1a";
+    t.textContent=writeInput;
+  } else {
+    t.style.fontFamily="'DM Sans',sans-serif"; t.style.fontSize="14px"; t.style.color="#CCC";
+    t.textContent="Écris ici…";
+  }
+  document.getElementById("write-display").style.background="#fff";
+  document.getElementById("write-display").style.borderColor="#E8E8E8";
+  document.getElementById("write-icon").textContent="";
+}
+
+// ── QUIZ ──────────────────────────────────────────────────────────────────────
+function renderQuiz(el){
+  quizSelected=null;
+  if(quizIndex>=activeLesson.quiz.length){
+    el.innerHTML=`
+      <div style="text-align:center">
+        <div style="font-size:58px;margin-bottom:12px">${quizScore===activeLesson.quiz.length?"🎉":"👍"}</div>
+        <div class="serif" style="font-size:28px;font-weight:700;color:#1a1a1a;margin-bottom:6px">${quizScore}/${activeLesson.quiz.length}</div>
+        <div style="font-size:13px;color:#AAA;margin-bottom:26px">${quizScore===activeLesson.quiz.length?"Parfait ! Чудово!":"Bien joué ! Добре!"}</div>
+        <button onclick="quizIndex=0;quizScore=0;nextStep();" style="background:#1a1a1a;color:#fff;border-radius:14px;padding:15px 40px;font-size:15px;font-weight:600;width:100%">Continuer →</button>
+      </div>`;
+    return;
+  }
+  const q=activeLesson.quiz[quizIndex];
+  el.innerHTML=`
+    <div>
+      <div style="font-size:11px;color:#AAA;margin-bottom:4px;text-align:center">🎮 Quiz · Тест</div>
+      <div style="font-size:11px;color:#DDD;margin-bottom:18px;text-align:center">${quizIndex+1} / ${activeLesson.quiz.length}</div>
+      <div style="background:#FAFAFA;border-radius:13px;padding:16px 18px;margin-bottom:18px;text-align:center">
+        <div style="font-size:15px;font-weight:600;color:#1a1a1a">${q.q}</div>
+      </div>
+      <div id="quiz-opts" style="display:flex;flex-direction:column;gap:9px"></div>
+    </div>`;
+  const opts=document.getElementById("quiz-opts");
+  q.opts.forEach((opt,i)=>{
+    const b=document.createElement("button");
+    b.style.cssText="background:#FAFAFA;border:2px solid #F0F0F0;border-radius:13px;padding:14px 16px;font-size:14px;font-weight:500;color:#1a1a1a;text-align:left;width:100%;transition:all 0.22s";
+    b.textContent=opt;
+    b.onclick=()=>{
+      if(quizSelected!==null)return;
+      quizSelected=i;
+      if(i===q.a){b.style.background="#EDFAF2";b.style.borderColor=activeLesson.accent;speak(q.opts[q.a]);quizScore++;}
+      else{b.style.background="#FFF0F0";b.style.borderColor="#EF4444";b.style.color="#999";}
+      // highlight correct
+      opts.children[q.a].style.background="#EDFAF2";
+      opts.children[q.a].style.borderColor=activeLesson.accent;
+      setTimeout(()=>{quizIndex++;renderQuiz(el);},1200);
+    };
+    opts.appendChild(b);
+  });
+}
+
+// ── PHRASE ────────────────────────────────────────────────────────────────────
+function renderPhrase(el){
+  el.innerHTML=`
+    <div style="text-align:center">
+      <div style="font-size:11px;color:#AAA;margin-bottom:4px">💬 Phrase du jour · Фраза дня</div>
+      <div style="font-size:11px;color:#CCC;margin-bottom:24px">Dis-le aujourd'hui ! · Скажи це сьогодні!</div>
+      <div style="background:${activeLesson.color};border:2px solid ${activeLesson.accent}25;border-radius:22px;padding:30px 22px;margin-bottom:18px;box-shadow:0 10px 36px ${activeLesson.accent}18">
+        <div class="serif" style="font-size:22px;font-weight:700;color:#1a1a1a;margin-bottom:12px;line-height:1.4">${activeLesson.dailyPhrase.fr}</div>
+        <div style="font-size:12px;color:#777;margin-bottom:2px">${activeLesson.dailyPhrase.ua}</div>
+        <div style="font-size:11px;color:#AAA">${activeLesson.dailyPhrase.en}</div>
+      </div>
+      <div style="display:flex;gap:9px;margin-bottom:16px">
+        <button onclick="speak('${activeLesson.dailyPhrase.fr.replace(/'/g,"\\'")}',0.75)" style="flex:1;background:#FAFAFA;border:2px solid #F0F0F0;border-radius:12px;padding:12px;font-size:18px">🔊</button>
+        <button id="copy-btn" onclick="copyPhrase()" style="flex:2;background:#FAFAFA;border:2px solid #F0F0F0;border-radius:12px;padding:12px;font-size:13px;font-weight:500;color:#555;transition:color 0.3s">📋 Copier</button>
+      </div>
+      <button onclick="completeLesson()" style="background:#1a1a1a;color:#fff;border-radius:14px;padding:16px 40px;font-size:15px;font-weight:700;width:100%;letter-spacing:0.2px">✨ Leçon terminée !</button>
+    </div>`;
+  window.copyPhrase=function(){
+    navigator.clipboard.writeText(activeLesson.dailyPhrase.fr).then(()=>{
+      const b=document.getElementById("copy-btn");
+      b.textContent="✓ Copié !"; b.style.color="#2ECC71";
+      setTimeout(()=>{b.textContent="📋 Copier";b.style.color="#555";},2000);
+    });
+  };
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+window.onload=function(){
+  if(window.speechSynthesis){
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();
+  }
+  progress=loadProgress();
+  renderHome();
+  showScreen("home");
+};
+</script>
+</body>
+</html>
